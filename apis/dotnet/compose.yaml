@@ -1,0 +1,34 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: billingtracker
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      BILLING_APP_PASSWORD: ${BILLING_APP_PASSWORD}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres18_data:/var/lib/postgresql
+      - ../../sql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d billingtracker -h 127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:5222:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__BillingTrackerDb: "Host=postgres;Port=5432;Database=billingtracker;Username=billing_app;Password=${BILLING_APP_PASSWORD}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres18_data:
